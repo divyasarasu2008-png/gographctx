@@ -1201,7 +1201,18 @@ func goInterfaceMethodMatch(implFn, reqFn graph.Node) bool {
 	if len(implFn.Params) != len(reqFn.Params) {
 		return false
 	}
-	return stripGoPkgQualifiers(implFn.ReturnType) == stripGoPkgQualifiers(reqFn.ReturnType)
+
+	for i := range implFn.Params {
+		implParamType := stripGoPkgQualifiers(implFn.Params[i].Type)
+		reqParamType := stripGoPkgQualifiers(reqFn.Params[i].Type)
+
+		if implParamType != reqParamType {
+			return false
+		}
+	}
+
+	return stripGoPkgQualifiers(implFn.ReturnType) ==
+		stripGoPkgQualifiers(reqFn.ReturnType)
 }
 
 func stripGoPkgQualifiers(sig string) string {
