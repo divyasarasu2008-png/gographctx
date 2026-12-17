@@ -126,6 +126,46 @@ type ReaderStore interface {
 	Load(id string) (*store.Order, error)
 }
 
+type LocalID = string
+type DefinedID string
+
+type AliasReader interface {
+    ReadAlias(id LocalID) string
+}
+type AliasReaderImpl struct{}
+
+func (AliasReaderImpl) ReadAlias(id string) string {
+    return id
+}
+
+type ByteReader interface {
+    ReadByte(value byte)
+}
+type ByteReaderImpl struct{}
+
+func (ByteReaderImpl) ReadByte(value uint8) {}
+
+type CallbackReader interface {
+    Handle(callback func(int) bool)
+}
+type CallbackReaderImpl struct{}
+
+func (CallbackReaderImpl) Handle(callback func(value int) bool) {}
+
+type AnyReader interface {
+    HandleAny(value []any)
+}
+type AnyReaderImpl struct{}
+
+func (AnyReaderImpl) HandleAny(value []interface{}) {}
+
+type DefinedReader interface {
+    ReadDefined(id string)
+}
+type DefinedReaderImpl struct{}
+
+func (DefinedReaderImpl) ReadDefined(id DefinedID) {}
+
 type BaseAuditor struct{}
 
 func (b *BaseAuditor) Audit(event string) {
@@ -300,6 +340,32 @@ func main() {
 	}
 	if sawWrongReader {
 		t.Fatalf("WrongReader should not satisfy ReaderStore because Load parameter types differ")
+	}
+
+	// Verify Go interface method type normalization.
+	hasSatisfaction := func(structQName, interfaceQName string) bool {
+		for _, sat := range sats {
+			if sat.StructQName == structQName &&
+				sat.InterfaceQName == interfaceQName {
+				return true
+			}
+		}
+		return false
+	}
+
+	for _, pair := range [][2]string{
+		{"internal/service::AliasReaderImpl", "internal/service::AliasReader"},
+		{"internal/service::ByteReaderImpl", "internal/service::ByteReader"},
+		{"internal/service::CallbackReaderImpl", "internal/service::CallbackReader"},
+		{"internal/service::AnyReaderImpl", "internal/service::AnyReader"},
+	} {
+		if !hasSatisfaction(pair[0], pair[1]) {
+			t.Errorf("expected %s to satisfy %s", pair[0], pair[1])
+		}
+	}
+
+	if hasSatisfaction("internal/service::DefinedReaderImpl", "internal/service::DefinedReader") {
+		t.Error("DefinedReaderImpl should not satisfy DefinedReader")
 	}
 
 	// Verify ResolveReferences resolves non-call Go references.
